@@ -35,7 +35,22 @@ async function mettreAJour(){
     if(lot.length)log('Fichiers mis à jour : '+lot.map(x=>x[0]).join(', '));
   }catch(e){log('Mise à jour impossible :',e.message,'— on garde les fichiers actuels.')}
 }
+
+// Première installation : restaure les fichiers d'état (giveaway, niveaux, panneaux) depuis la variable ETAT_INITIAL.
+// N'écrase jamais un fichier existant.
+async function restaurerEtat(){
+  const b=process.env.ETAT_INITIAL;if(!b)return;
+  try{
+    const o=JSON.parse(Buffer.from(b,'base64').toString('utf8'));let n=0;
+    for(const [nom,txt] of Object.entries(o)){
+      if(!/^[a-z0-9-]+\.json$/.test(nom)||typeof txt!=='string'||existsSync(nom))continue;
+      await writeFile(nom,txt);n++;
+    }
+    if(n)log(n+' fichier(s) d’état restauré(s) depuis ETAT_INITIAL.');
+  }catch(e){log('Restauration de l’état impossible :',e.message)}
+}
 async function lancer(){
+  await restaurerEtat();
   await mettreAJour();
   if(!existsSync('principal.mjs')){log('principal.mjs absent : nouvelle tentative dans 60 s.');return void setTimeout(lancer,60000)}
   const t=Date.now();
