@@ -12,11 +12,12 @@ let cfg={repo:'WinstonTT/vicecity-bot',branch:'main'};
 try{cfg={...cfg,...JSON.parse(await readFile('update.json','utf8'))}}catch{}
 const BASE=process.env.UPDATE_BASE||('https://raw.githubusercontent.com/'+cfg.repo+'/'+cfg.branch+'/');
 const H=process.env.GITHUB_TOKEN?{Authorization:'token '+process.env.GITHUB_TOKEN}:{};
+const get=async(u,o={})=>{const r=await fetch(u,{...o,headers:{...(o.headers||{}),...H}});return(r.status===404||r.status===401)&&H.Authorization?fetch(u,{...o,headers:o.headers||{}}):r};
 const OK=/^[a-z0-9-]+\.mjs$/,sha=b=>createHash('sha256').update(b).digest('hex');
 
 async function mettreAJour(){
   try{
-    const r=await fetch(BASE+'manifest.json?t='+Date.now(),{headers:{'Cache-Control':'no-cache',...H},signal:AbortSignal.timeout(30000)});
+    const r=await get(BASE+'manifest.json?t='+Date.now(),{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(30000)});
     if(!r.ok)return void log('Manifeste inaccessible (HTTP '+r.status+(r.status===404?' : dépôt privé sans GITHUB_TOKEN ?':'')+') — on garde les fichiers actuels.');
     const man=await r.json(),lot=[];
     for(const [nom,h] of Object.entries(man.files??{})){
@@ -24,7 +25,7 @@ async function mettreAJour(){
       let local=null;try{local=sha(await readFile(nom))}catch{}
       if(local===h)continue;
       if(nom==='index.mjs')continue;      // ce lanceur ne se remplace pas lui-même en cours d'exécution
-      const f=await fetch(BASE+nom+'?t='+Date.now(),{headers:H,signal:AbortSignal.timeout(60000)});
+      const f=await get(BASE+nom+'?t='+Date.now(),{signal:AbortSignal.timeout(60000)});
       if(!f.ok)throw new Error(nom+' : HTTP '+f.status);
       const buf=Buffer.from(await f.arrayBuffer());
       if(sha(buf)!==h)throw new Error(nom+' : empreinte différente (cache GitHub ?)');

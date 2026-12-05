@@ -12,9 +12,10 @@ export async function demarrerUpdater(){
   let cfg={repo:'WinstonTT/vicecity-bot',branch:'main'};try{cfg={...cfg,...JSON.parse(await readFile('update.json','utf8'))}}catch{}
   const base='https://raw.githubusercontent.com/'+cfg.repo+'/'+(cfg.branch||'main')+'/';
   const H=process.env.GITHUB_TOKEN?{Authorization:'token '+process.env.GITHUB_TOKEN}:{};   // seulement si le dépôt est privé
+  const get=async(u,o={})=>{const r=await fetch(u,{...o,headers:{...(o.headers||{}),...H}});return(r.status===404||r.status===401)&&H.Authorization?fetch(u,{...o,headers:o.headers||{}}):r};
   async function verifier(){
     try{
-      const r=await fetch(base+'manifest.json?t='+Date.now(),{headers:{'Cache-Control':'no-cache',...H}});
+      const r=await get(base+'manifest.json?t='+Date.now(),{headers:{'Cache-Control':'no-cache'}});
       if(!r.ok)return void log('Manifeste inaccessible (HTTP '+r.status+')');
       const man=await r.json(),aTelecharger=[];
       for(const [nom,h] of Object.entries(man.files??{})){
@@ -25,7 +26,7 @@ export async function demarrerUpdater(){
       if(!aTelecharger.length)return;
       const lot=[];
       for(const [nom,h] of aTelecharger){
-        const f=await fetch(base+nom+'?t='+Date.now(),{headers:H});
+        const f=await get(base+nom+'?t='+Date.now());
         if(!f.ok)throw new Error(nom+' : HTTP '+f.status);
         const buf=Buffer.from(await f.arrayBuffer());
         if(sha(buf)!==h)throw new Error(nom+' : empreinte différente (cache GitHub ?), on réessaie plus tard');
