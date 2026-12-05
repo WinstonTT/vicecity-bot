@@ -1,0 +1,20 @@
+.env
+node_modules/
+*.log
+*.tmp
+# fichiers d état du bot (propres à chaque serveur)
+niveaux*.json
+giveaways*.json
+invitation.json
+quiz.json
+recap.json
+accueil.json
+salons-liste.json
+compteurs.json
+tickets*.json
+feeds.json
+reglement-panneau.json
+classement-message.json
+panneau-roles.json
+message-*.json
+stop.flag

@@ -1,0 +1,49 @@
+// Lanceur 24/7 : au démarrage (et à chaque redémarrage) il télécharge les fichiers à jour depuis GitHub,
+// puis lance principal.mjs et le relance s'il s'arrête (mise à jour, plantage).
+// Commande de démarrage chez l'hébergeur : node index.mjs
+import {spawn} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {readFile,writeFile,rename} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+process.chdir(fileURLToPath(new URL('.',import.meta.url)));
+const log=(...a)=>console.log(new Date().toLocaleTimeString('fr-CH'),'[lanceur]',...a);
+let cfg={repo:'WinstonTT/vicecity-bot',branch:'main'};
+try{cfg={...cfg,...JSON.parse(await readFile('update.json','utf8'))}}catch{}
+const BASE=process.env.UPDATE_BASE||('https://raw.githubusercontent.com/'+cfg.repo+'/'+cfg.branch+'/');
+const H=process.env.GITHUB_TOKEN?{Authorization:'token '+process.env.GITHUB_TOKEN}:{};
+const OK=/^[a-z0-9-]+\.mjs$/,sha=b=>createHash('sha256').update(b).digest('hex');
+
+async function mettreAJour(){
+  try{
+    const r=await fetch(BASE+'manifest.json?t='+Date.now(),{headers:{'Cache-Control':'no-cache',...H},signal:AbortSignal.timeout(30000)});
+    if(!r.ok)return void log('Manifeste inaccessible (HTTP '+r.status+(r.status===404?' : dépôt privé sans GITHUB_TOKEN ?':'')+') — on garde les fichiers actuels.');
+    const man=await r.json(),lot=[];
+    for(const [nom,h] of Object.entries(man.files??{})){
+      if(!OK.test(nom)||!/^[0-9a-f]{64}$/.test(h))continue;
+      let local=null;try{local=sha(await readFile(nom))}catch{}
+      if(local===h)continue;
+      if(nom==='index.mjs')continue;      // ce lanceur ne se remplace pas lui-même en cours d'exécution
+      const f=await fetch(BASE+nom+'?t='+Date.now(),{headers:H,signal:AbortSignal.timeout(60000)});
+      if(!f.ok)throw new Error(nom+' : HTTP '+f.status);
+      const buf=Buffer.from(await f.arrayBuffer());
+      if(sha(buf)!==h)throw new Error(nom+' : empreinte différente (cache GitHub ?)');
+      lot.push([nom,buf]);
+    }
+    for(const [nom,buf] of lot){await writeFile(nom+'.tmp',buf);await rename(nom+'.tmp',nom)}
+    if(lot.length)log('Fichiers mis à jour : '+lot.map(x=>x[0]).join(', '));
+  }catch(e){log('Mise à jour impossible :',e.message,'— on garde les fichiers actuels.')}
+}
+async function lancer(){
+  await mettreAJour();
+  if(!existsSync('principal.mjs')){log('principal.mjs absent : nouvelle tentative dans 60 s.');return void setTimeout(lancer,60000)}
+  const t=Date.now();
+  const p=spawn(process.execPath,[...(existsSync('.env')?['--env-file=.env']:[]),'principal.mjs'],{stdio:'inherit',env:process.env});
+  p.on('exit',code=>{
+    const vite=Date.now()-t<15000;
+    log('Bot arrêté (code '+code+'), relance dans '+(vite?30:3)+' s…');
+    setTimeout(lancer,vite?30000:3000);
+  });
+}
+for(const s of ['SIGTERM','SIGINT'])process.on(s,()=>process.exit(0));
+lancer();
