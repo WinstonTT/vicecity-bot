@@ -100,9 +100,10 @@ export async function demarrerGiveaways(client,guild){
       if(!g.participants.includes(par)||(w[par]??0)>=MAXB)continue;
       if(await guild.members.fetch(mid).then(()=>true,()=>false))w[par]=(w[par]??0)+1;
     }
+    for(const [u,n] of Object.entries(g.bonusManuel??{}))if(g.participants.includes(u))w[u]=Math.min(MAXB,(w[u]??0)+n);
     return w;
   }
-  const nbInv=(g,u)=>Math.min(MAXB,Object.values(g.inv??{}).filter(p=>p===u).length);
+  const nbInv=(g,u)=>Math.min(MAXB,Object.values(g.inv??{}).filter(p=>p===u).length+(g.bonusManuel?.[u]??0));
 
   // ----- Liste des participants : salon visible par le propriétaire uniquement -----
   const NOMLISTE='participants-giveaway';
@@ -204,6 +205,8 @@ export async function demarrerGiveaways(client,guild){
     log('Publié :',g.prix);return m;
   }
   // Ajout manuel (une seule fois) de participants qui avaient cliqué pendant une coupure du bot
+  // Bonus accordé à la main : Party a invité 2 personnes (+2 chances)
+  for(const g of Object.values(db))if(!g.fini&&!g.attente&&g.msg&&g.bonus){(g.bonusManuel??={})['606605127327154178']=2}
   const AJOUTS=['288764833610858509','1243622947500064856','345555736610209794']; // ChrisG051290, eva, RYUK
   {
     const fait=await lire('giveaways-ajouts-fait.json',{});
