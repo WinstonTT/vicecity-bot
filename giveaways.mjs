@@ -203,6 +203,17 @@ export async function demarrerGiveaways(client,guild){
     await m.edit({components:[rangee(m.id,false)]});await sauver();
     log('Publié :',g.prix);return m;
   }
+  // Ajout manuel (une seule fois) de participants qui avaient cliqué pendant une coupure du bot
+  const AJOUTS=['288764833610858509','1243622947500064856','345555736610209794']; // ChrisG051290, eva, RYUK
+  {
+    const fait=await lire('giveaways-ajouts-fait.json',{});
+    for(const [id,g] of Object.entries(db)){
+      if(g.fini||g.attente||!g.msg||fait[id])continue;
+      let n=0;for(const u of AJOUTS)if(!g.participants.includes(u)){g.participants.push(u);n++}
+      fait[id]=true;if(n)log('Participants ajoutés manuellement :',n,'→',g.prix);
+    }
+    await sauver();await ecrire('giveaways-ajouts-fait.json',fait);
+  }
   // nettoyage : un giveaway dont le message a été supprimé est retiré
   for(const [id,g] of Object.entries(db)){
     if(g.fini||g.attente||!g.msg)continue;
