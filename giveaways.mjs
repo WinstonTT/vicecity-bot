@@ -67,7 +67,8 @@ export async function demarrerGiveaways(client,guild){
       if(m.guild.id!==guild.id||m.user.bot)return;
       const avant=cache;const l=await rafraichir();if(!l)return;
       let par=null;for(const i of l.values())if((i.uses??0)>(avant.get(i.code)?.uses??0)){par=i.inviter?.id;break}
-      const salonLogs=guild.channels.cache.find(c=>c.type===ChannelType.GuildText&&norm(c.name).includes('logs'));
+      const textes=guild.channels.cache.filter(c=>c.type===ChannelType.GuildText);
+      const salonLogs=textes.find(c=>/logs$/.test(norm(c.name)))??textes.find(c=>norm(c.name).includes('logs'));
       const journal=(titre,desc,couleur)=>salonLogs?.send({embeds:[new EmbedBuilder().setColor(couleur).setTitle(titre).setDescription(desc).setTimestamp()],allowedMentions:{parse:[]}}).catch(e=>console.error('Logs invitation :',e.message));
       if(!par){journal('📥 Nouveau membre','**'+m.user.tag+'** (<@'+m.id+'>)\nInvité par : inconnu (lien vanity, découverte ou invitation expirée)',0x95a5a6);return}
       if(par===m.id)return;
