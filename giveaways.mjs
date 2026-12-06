@@ -85,6 +85,15 @@ export async function demarrerGiveaways(client,guild){
       }
     }catch(e){console.error('Invitation :',e.message)}
   });
+  // Un invité qui quitte le serveur perd son bonus pour l'invitant : mise à jour immédiate
+  client.on(Events.GuildMemberRemove,async m=>{
+    try{
+      if(m.guild.id!==guild.id)return;
+      let ch=false;
+      for(const [gid,g] of Object.entries(db))if(!g.fini&&!g.attente&&g.inv?.[m.id]){delete g.inv[m.id];ch=true;planifierListe(gid)}
+      if(ch)await sauver();
+    }catch(e){console.error('Départ invité :',e.message)}
+  });
   async function bonus(g){
     const w={};
     for(const [mid,par] of Object.entries(g.inv??{})){
@@ -124,10 +133,15 @@ export async function demarrerGiveaways(client,guild){
     if(g.fini){
       txt=g.gagnants_ids?.length?'🏆 **Gagnant'+(g.gagnants_ids.length>1?'s':'')+'**\n'+g.gagnants_ids.map((u,k)=>ligneGagnant(g,u,k)).join('\n'):'😢 Personne n’a participé.';
     }else{
-      const lignes=g.participants.map(u=>'• <@'+u+'>'+(g.bonus&&nbInv(g,u)?' · 🎟️ +'+nbInv(g,u):''));
+      const ch=u=>1+(g.bonus?nbInv(g,u):0);
+      const total=g.participants.reduce((a,u)=>a+ch(u),0);
+      const tri=[...g.participants].sort((a,b)=>ch(b)-ch(a));
+      const pct=u=>(100*ch(u)/total).toFixed(1).replace('.',',')+' %';
+      const lignes=tri.map((u,k)=>(k+1)+'. <@'+u+'> · '+(g.bonus&&nbInv(g,u)?'🎟️ +'+nbInv(g,u)+' · ':'')+ch(u)+' chance'+(ch(u)>1?'s':'')+' · **'+pct(u)+'**');
       txt='';let n=0;for(const l of lignes){if((txt+l).length>3500)break;txt+=l+'\n';n++}
       if(n<lignes.length)txt+='… et '+(lignes.length-n)+' autres';
       if(!txt)txt='Personne n’a encore participé.';
+      else txt='**Classement des chances** (mis à jour en direct)\n'+txt+'\n🎲 Total : **'+total+'** tickets';
     }
     const e=new EmbedBuilder().setColor(g.fini?0xf1c40f:0xff4fd8).setTitle((g.fini?'🏁 Terminé · ':'🎁 En cours · ')+g.prix)
       .setDescription(txt)
