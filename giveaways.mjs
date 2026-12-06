@@ -67,11 +67,22 @@ export async function demarrerGiveaways(client,guild){
       if(m.guild.id!==guild.id||m.user.bot)return;
       const avant=cache;const l=await rafraichir();if(!l)return;
       let par=null;for(const i of l.values())if((i.uses??0)>(avant.get(i.code)?.uses??0)){par=i.inviter?.id;break}
-      if(!par||par===m.id)return;
-      if(Date.now()-m.user.createdTimestamp<AGE)return void log('Invité ignoré (compte trop récent) :',m.user.tag);
-      let ok=false;
-      for(const g of Object.values(db))if(!g.fini&&!g.attente&&g.bonus){(g.inv??={})[m.id]=par;ok=true}
+      const salonLogs=guild.channels.cache.find(c=>c.type===ChannelType.GuildText&&norm(c.name).includes('logs'));
+      const journal=(titre,desc,couleur)=>salonLogs?.send({embeds:[new EmbedBuilder().setColor(couleur).setTitle(titre).setDescription(desc).setTimestamp()],allowedMentions:{parse:[]}}).catch(e=>console.error('Logs invitation :',e.message));
+      if(!par){journal('📥 Nouveau membre','**'+m.user.tag+'** (<@'+m.id+'>)\nInvité par : inconnu (lien vanity, découverte ou invitation expirée)',0x95a5a6);return}
+      if(par===m.id)return;
+      if(Date.now()-m.user.createdTimestamp<AGE){log('Invité ignoré (compte trop récent) :',m.user.tag);journal('📥 Nouveau membre invité','**'+m.user.tag+'** (<@'+m.id+'>)\nInvité par : <@'+par+'>\n⚠️ Compte de moins de 7 jours : pas de bonus giveaway.',0xe67e22);return}
+      let ok=false;const concernes=[];
+      for(const [gid,g] of Object.entries(db))if(!g.fini&&!g.attente&&g.bonus){(g.inv??={})[m.id]=par;ok=true;if(g.participants.includes(par))concernes.push(g)}
+      journal('📥 Nouveau membre invité','**'+m.user.tag+'** (<@'+m.id+'>)\nInvité par : <@'+par+'>'+(concernes.length?'\n🎟️ Bonus giveaway compté.':''),0x2ecc71);
       if(ok){await sauver();log('Invitation comptée :',m.user.tag,'par',par);for(const [gid,g] of Object.entries(db))if(!g.fini&&!g.attente&&g.bonus)planifierListe(gid)}
+      // MP à l'invitant s'il participe à un giveaway en cours
+      if(concernes.length){
+        const inviteur=await client.users.fetch(par).catch(()=>null);
+        const g=concernes[0];
+        const msg='🎟️ **Bonus pris en compte !** Merci d’avoir invité **'+m.user.username+'** sur **'+guild.name+'**.\nPour le giveaway **'+g.prix+'**, tu as maintenant **'+(1+nbInv(g,par))+' chance'+(1+nbInv(g,par)>1?'s':'')+'** (maximum '+(1+MAXB)+'). Le compte invité doit rester sur le serveur jusqu’au tirage. 🍀';
+        await inviteur?.send(msg).then(()=>log('MP bonus envoyé à',inviteur.tag)).catch(()=>{log('MP bonus impossible (MP fermés) :',par);journal('ℹ️ MP non délivré','<@'+par+'> a les messages privés fermés : bonus compté sans notification.',0x95a5a6)});
+      }
     }catch(e){console.error('Invitation :',e.message)}
   });
   async function bonus(g){
