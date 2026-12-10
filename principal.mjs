@@ -12,6 +12,7 @@ import {demarrerSalons} from './salons.mjs';
 import {demarrerRecap} from './recap.mjs';
 import {demarrerAccueil} from './accueil.mjs';
 import {demarrerQuiz} from './quiz.mjs';
+import {demarrerBump} from './bump.mjs';
 import {demarrerUpdater} from './updater.mjs';
 import {demarrerRoles} from './roles.mjs';
 import {demarrerEmojis} from './emojis.mjs';
@@ -99,6 +100,7 @@ client.once(Events.ClientReady,async c=>{
   try{await demarrerRecap(client,guild)}catch(e){console.error('Récap :',e.message)}
   try{await demarrerAccueil(client,guild)}catch(e){console.error('Accueil :',e.message)}
   try{await demarrerQuiz(client,guild)}catch(e){console.error('Quiz :',e.message)}
+  try{await demarrerBump(client,guild)}catch(e){console.error('Bump :',e.message)}
   try{await demarrerEmojis(client,guild)}catch(e){console.error('Emojis :',e.message)}
   try{await demarrerEmojisMaj(client,guild)}catch(e){console.error('Emojis (messages) :',e.message)}
   try{await demarrerRoles(client,guild)}catch(e){console.error('Rôles :',e.message)}
@@ -125,4 +127,4 @@ function lancerCalendrier(){
 lancerCalendrier();
 
 // Redémarrage automatique quand un fichier du bot est mis à jour (Demarrer.cmd relance le bot)
-for(const f of ['principal.mjs','niveaux.mjs','tickets.mjs','giveaways.mjs','compteurs.mjs','feeds.mjs','reglement.mjs','logs.mjs','salons.mjs','recap.mjs','accueil.mjs','quiz.mjs','updater.mjs','roles.mjs','emojis.mjs','emojis-maj.mjs','config.json'])watchFile(f,{interval:5000},(cur,prev)=>{if(cur.mtimeMs&&cur.mtimeMs!==prev.mtimeMs){log('Mise à jour détectée, redémarrage…');process.exit(0)}});
+for(const f of ['principal.mjs','niveaux.mjs','tickets.mjs','giveaways.mjs','compteurs.mjs','feeds.mjs','reglement.mjs','logs.mjs','salons.mjs','recap.mjs','accueil.mjs','quiz.mjs','bump.mjs','updater.mjs','roles.mjs','emojis.mjs','emojis-maj.mjs','config.json'])watchFile(f,{interval:5000},(cur,prev)=>{if(cur.mtimeMs&&cur.mtimeMs!==prev.mtimeMs){log('Mise à jour détectée, redémarrage…');process.exit(0)}});
