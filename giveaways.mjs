@@ -1,4 +1,4 @@
-import {EmbedBuilder,ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,TextInputBuilder,TextInputStyle,ChannelType,Events,MessageFlags,PermissionFlagsBits} from 'discord.js';
+import {EmbedBuilder,ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,TextInputBuilder,TextInputStyle,ChannelType,Events,MessageFlags,PermissionFlagsBits,AttachmentBuilder} from 'discord.js';
 import {readFile,writeFile,rename} from 'node:fs/promises';
 
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
@@ -36,7 +36,15 @@ const ligneGagnant=(g,u,k)=>med(k)+' <@'+u+'>'+(g.lots?.[k]?' — **'+g.lots[k]+
 
 export async function demarrerGiveaways(client,guild){
   let db=await lire('giveaways.json',{});
-  const sauver=()=>ecrire('giveaways.json',db).catch(e=>console.error('Giveaways :',e.message));
+  // Chaque giveaway porte un horodatage "maj" (changé à chaque modification) : sert à comparer le fichier local et la sauvegarde Discord
+  const vus=new Map();for(const [k,g] of Object.entries(db))vus.set(k,JSON.stringify({...g,maj:0}));
+  let tSauv=null;
+  const planifierSauvegarde=()=>{if(tSauv)return;tSauv=setTimeout(()=>{tSauv=null;sauvegarderDiscord().catch(e=>console.error('Sauvegarde giveaways :',e.message))},20000)};
+  const sauver=()=>{
+    for(const [k,g] of Object.entries(db)){const s=JSON.stringify({...g,maj:0});if(vus.get(k)!==s){vus.set(k,s);g.maj=Date.now()}}
+    planifierSauvegarde();
+    return ecrire('giveaways.json',db).catch(e=>console.error('Giveaways :',e.message));
+  };
   const admin=guild.channels.cache.find(c=>c.type===ChannelType.GuildText&&['commandes-admin','moderator-only','moderation'].some(x=>norm(c.name).includes(x)));
   let salonGw=guild.channels.cache.find(c=>c.type===ChannelType.GuildText&&norm(c.name).includes('giveaway'));
   if(!salonGw){
@@ -155,6 +163,30 @@ export async function demarrerGiveaways(client,guild){
       else{m=await c.send({embeds:[e],allowedMentions:{parse:[]}});liste[id]=m.id;await ecrire('giveaways-participants.json',liste)}
     }catch(er){console.error('Liste participants :',er.message)}
   }
+  // ----- Sauvegarde sur Discord : l'hébergeur peut remettre un ancien giveaways.json (déjà arrivé), on garde une copie dans le salon propriétaire -----
+  let idSauv=null;
+  async function trouverSauvegarde(c){
+    if(idSauv){const m=await c.messages.fetch(idSauv).catch(()=>null);if(m)return m}
+    const ms=await c.messages.fetch({limit:50});
+    const m=ms.find(x=>x.author.id===client.user.id&&x.content.startsWith('💾 Sauvegarde')&&x.attachments.size);
+    idSauv=m?.id??null;return m??null;
+  }
+  async function sauvegarderDiscord(){
+    const c=await trouverSalonListe();if(!c)return;
+    const fichier=new AttachmentBuilder(Buffer.from(JSON.stringify(db)),{name:'giveaways-sauvegarde.json'});
+    const contenu='💾 Sauvegarde des giveaways · '+new Date().toLocaleString('fr-CH');
+    const m=await trouverSauvegarde(c);
+    if(m)await m.edit({content:contenu,files:[fichier],attachments:[],allowedMentions:{parse:[]}});
+    else{const n=await c.send({content:contenu,files:[fichier],allowedMentions:{parse:[]}});idSauv=n.id}
+  }
+  async function restaurerDepuisDiscord(){
+    const c=await trouverSalonListe();if(!c)return;
+    const m=await trouverSauvegarde(c);if(!m)return;
+    const b=await (await fetch(m.attachments.first().url)).json();
+    let n=0;
+    for(const [k,g] of Object.entries(b)){const l=db[k];if(!l||(g.maj??0)>(l.maj??0)){db[k]=g;vus.set(k,JSON.stringify({...g,maj:0}));n++;log('Restauré depuis la sauvegarde Discord :',g.prix)}}
+    if(n)await ecrire('giveaways.json',db);
+  }
   const filesListe={};
   const planifierListe=id=>{filesListe[id]=(filesListe[id]??Promise.resolve()).then(()=>majListe(id)).catch(()=>{})};
 
@@ -207,7 +239,27 @@ export async function demarrerGiveaways(client,guild){
   }
   // Ajout manuel (une seule fois) de participants qui avaient cliqué pendant une coupure du bot
   // Bonus accordé à la main : Party a invité 2 personnes (+2 chances)
-  for(const g of Object.values(db))if(!g.fini&&!g.attente&&g.msg&&g.bonus){(g.bonusManuel??={})['606605127327154178']=2}
+  try{await restaurerDepuisDiscord()}catch(e){console.error('Restauration sauvegarde :',e.message)}
+  // Restauration du 11.12 : le fichier est revenu à une ancienne version (5 participants, sans compte à rebours).
+  // Données reprises du classement du salon des participants (mis à jour le 10.12 à 16:30). Ne s'applique que si le tirage n'est pas déjà lancé.
+  {
+    const MSG='1577204728423776309';
+    const PART=['606605127327154178','203957450691444738','288764833610858509','1243622947500064856','345555736610209794','1316852034984480894','1361440456331759656','705044741846204519','1514539422224482453','570044347727216650','927970580291022849','1182076779754696764'];
+    const CIBLE={'606605127327154178':5,'203957450691444738':1}; // Parly +5, Arnaud +1
+    let g=db[MSG];
+    if(!g||(!g.fini&&!g.fin)){
+      g??={prix:'Carte cadeau au choix (PSN, Microsoft Store ou Steam)',seuil:10,delai:7*86400e3,nb:3,lots:['50.-','30.-','10.-'],hote:'135765909527724032',chan:'1576993810754314396',msg:MSG,fini:false,desc:'',image:'',bonus:true,inv:{},participants:[]};
+      for(const u of PART)if(!g.participants.includes(u))g.participants.push(u);
+      g.fin=Date.UTC(2026,11,13,18,40); // 13.12.2026 19:40 (heure suisse)
+      g.seuil??=10;g.delai??=7*86400e3;g.bonus=true;g.inv??={};
+      const manuel=g.bonusManuel??={};
+      for(const [u,t] of Object.entries(CIBLE)){const v=Object.values(g.inv).filter(p=>p===u).length;manuel[u]=Math.max(manuel[u]??0,t-v)}
+      db[MSG]=g;
+      if(!liste[MSG]){liste[MSG]='1578902612206690406';await ecrire('giveaways-participants.json',liste)}
+      log('Giveaway restauré :',g.participants.length,'participants, tirage',new Date(g.fin).toLocaleString('fr-CH'));
+    }
+  }
+  for(const g of Object.values(db))if(!g.fini&&!g.attente&&g.msg&&g.bonus){(g.bonusManuel??={})['606605127327154178']??=2}
   const AJOUTS=['288764833610858509','1243622947500064856','345555736610209794']; // ChrisG051290, eva, RYUK
   {
     const fait=await lire('giveaways-ajouts-fait.json',{});
