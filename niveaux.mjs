@@ -1,4 +1,4 @@
-import {EmbedBuilder,ActionRowBuilder,ButtonBuilder,ButtonStyle,Events,MessageFlags} from 'discord.js';
+import {EmbedBuilder,ActionRowBuilder,ButtonBuilder,ButtonStyle,Events,MessageFlags,ChannelType,PermissionFlagsBits} from 'discord.js';
 import {readFile,writeFile,rename} from 'node:fs/promises';
 
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
@@ -85,6 +85,48 @@ async function rapportMensuel(guild){
     .setDescription(texteTop(liste,30)+'\n\nMerci à tous pour votre énergie, vous faites vivre Vice City ! 💜')],allowedMentions:{parse:[]}}).catch(e=>log('Rapport :',e.message));
 }
 
+
+// ----- Niveaux de l'équipe (modération, création, helpers…) dans un salon à part, visible du staff uniquement -----
+const MOTS_STAFF=['admin','moderat','modo','helper','createur','creation','creator','staff','fondateur','owner'];
+const roleStaff=r=>MOTS_STAFF.some(k=>norm(r.name).includes(k));
+async function majClassementStaff(client,guild){
+  await guild.roles.fetch();
+  const roles=[...guild.roles.cache.values()].filter(r=>r.id!==guild.id&&!r.managed&&roleStaff(r)).sort((a,b)=>b.position-a.position);
+  if(!roles.length)return;
+  const ids=new Set(roles.map(r=>r.id));
+  const membres=await guild.members.fetch();
+  const equipe=[...membres.values()].filter(m=>!m.user.bot&&m.roles.cache.some(r=>ids.has(r.id)));
+  const P=PermissionFlagsBits;
+  let c=guild.channels.cache.find(x=>x.type===ChannelType.GuildText&&norm(x.name).includes('niveaux-staff'));
+  if(!c){
+    const cat=guild.channels.cache.find(x=>x.type===ChannelType.GuildCategory&&norm(x.name).includes('staff'));
+    c=await guild.channels.create({name:'🛡｜niveaux-staff',type:ChannelType.GuildText,parent:cat?.id,
+      topic:'Niveaux des membres de l’équipe : modération, création, helpers… Visible du staff uniquement.',
+      permissionOverwrites:[{id:guild.roles.everyone.id,deny:[P.ViewChannel]},
+        {id:client.user.id,allow:[P.ViewChannel,P.SendMessages,P.EmbedLinks,P.ReadMessageHistory]},
+        ...roles.map(r=>({id:r.id,allow:[P.ViewChannel,P.ReadMessageHistory]}))],
+      reason:'Niveaux du staff'});
+    log('Salon créé : #'+c.name);
+  }
+  const lignes=equipe.map(m=>{
+    const xp=data.users[m.id]?.xp??0,{niveau}=niveauDe(xp);
+    const role=roles.find(r=>m.roles.cache.has(r.id));
+    return {id:m.id,xp,niveau,role:role?.name??''};
+  }).sort((a,b)=>b.xp-a.xp);
+  const medailles=['🥇','🥈','🥉'];
+  const txt=lignes.length?lignes.slice(0,40).map((l,i)=>`${medailles[i]??'`'+(i+1)+'.`'} <@${l.id}> · ${l.role} — niveau **${l.niveau}** · ${l.xp} XP`).join('\n'):'Personne dans l’équipe pour l’instant.';
+  const titre='🛡️ Niveaux de l’équipe';
+  const body={embeds:[new EmbedBuilder().setColor(0x5865f2).setTitle(titre).setDescription(txt).setFooter({text:'Mis à jour automatiquement'})],allowedMentions:{parse:[]}};
+  const f='niveaux-staff-message.json';let {id}=await lire(f,{});
+  let m=null;if(id){try{m=await c.messages.edit(id,body)}catch{m=null}}
+  if(!m){
+    const anciens=await c.messages.fetch({limit:20}).catch(()=>null);
+    const ex=anciens?.find(x=>x.author.id===client.user.id&&x.embeds[0]?.title===titre);
+    m=ex?await ex.edit(body):await c.send(body);
+  }
+  if(m.id!==id)await ecrire(f,{id:m.id});
+}
+
 export async function demarrerNiveaux(client,guild){
   conf={...CONFIG_DEFAUT,...await lire('config.json',{}).then(x=>x.niveaux??{})};
   const brut=await lire('config.json',null);
@@ -117,7 +159,7 @@ export async function demarrerNiveaux(client,guild){
   });
   setInterval(sauver,30000);
   if(conf.actif){
-    const tache=async()=>{try{await majClassement(guild);await rapportMensuel(guild)}catch(e){console.error('Classement :',e.message)}};
+    const tache=async()=>{try{await majClassement(guild);await rapportMensuel(guild)}catch(e){console.error('Classement :',e.message)}try{await majClassementStaff(client,guild)}catch(e){console.error('Classement staff :',e.message)}};
     for(const [mot,sauf] of [['niveaux','nouveaux'],['classement',null]]){
       const c=salon(guild,mot,sauf);if(!c)continue;
       await c.permissionOverwrites.edit(client.user.id,{ViewChannel:true,SendMessages:true,EmbedLinks:true,ReadMessageHistory:true}).catch(e=>log('Droits #'+c.name+' :',e.message));
