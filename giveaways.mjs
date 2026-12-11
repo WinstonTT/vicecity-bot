@@ -190,6 +190,13 @@ export async function demarrerGiveaways(client,guild){
   const filesListe={};
   const planifierListe=id=>{filesListe[id]=(filesListe[id]??Promise.resolve()).then(()=>majListe(id)).catch(()=>{})};
 
+  // Pseudos des participants sous la carte (sans les chances) ; un champ d'embed est limité à 1024 caractères
+  const listePseudos=g=>{
+    if(!g.participants.length)return '';
+    let s='',n=0;
+    for(const u of g.participants){const m='<@'+u+'> ';if((s+m).length>900)break;s+=m;n++}
+    return '\n'+s.trim()+(n<g.participants.length?'\n… et '+(g.participants.length-n)+' autres':'');
+  };
   const carte=(g,fini)=>{
     const e=new EmbedBuilder().setColor(fini?0xf1c40f:0xff4fd8)
       .setAuthor({name:fini?'GIVEAWAY TERMINÉ':'GIVEAWAY EN COURS'})
@@ -208,7 +215,7 @@ export async function demarrerGiveaways(client,guild){
           :{name:'⏳ Départ du tirage',value:'Dès **'+g.seuil+' participants**, tirage **'+Math.round(g.delai/86400e3)+' jours** plus tard',inline:true},
         {name:'🏆 '+(g.lots?'Lots':'Gagnants'),value:g.lots?g.lots.map((l,k)=>med(k)+' '+l).join('\n'):String(g.nb),inline:true},
         {name:'🎤 Organisé par',value:'<@'+g.hote+'>',inline:true},
-        {name:'\u200b',value:g.fin?barre(g.participants.length):'👥 **'+g.participants.length+' / '+g.seuil+'** participants'})
+        {name:'\u200b',value:(g.fin?barre(g.participants.length):'👥 **'+g.participants.length+' / '+g.seuil+'** participants')+listePseudos(g)})
        .setFooter({text:'Bonne chance à tous 🍀'});if(g.fin)e.setTimestamp(g.fin);
     }
     return e;
