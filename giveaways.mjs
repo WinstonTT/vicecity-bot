@@ -257,7 +257,7 @@ export async function demarrerGiveaways(client,guild){
     if(!g||!g.fini){ // à chaque démarrage tant que le tirage n'a pas eu lieu : on réintègre les 12 participants s'il en manque
       g??={prix:'Carte cadeau au choix (PSN, Microsoft Store ou Steam)',seuil:10,delai:7*86400e3,nb:3,lots:['50.-','30.-','10.-'],hote:'135765909527724032',chan:'1576993810754314396',msg:MSG,fini:false,desc:'',image:'',bonus:true,inv:{},participants:[]};
       for(const u of PART)if(!g.participants.includes(u))g.participants.push(u);
-      if(!g.fin)g.fin=Date.UTC(2026,11,13,18,40); // 13.12.2026 19:40 (heure suisse)
+      g.fin=Date.UTC(2026,11,13,20,30); // 13.12.2026 21:30 (heure suisse)
       g.seuil??=10;g.delai??=7*86400e3;g.bonus=true;g.inv??={};
       const manuel=g.bonusManuel??={};
       for(const [u,t] of Object.entries(CIBLE)){const v=Object.values(g.inv).filter(p=>p===u).length;manuel[u]=Math.max(manuel[u]??0,t-v)}
