@@ -254,10 +254,10 @@ export async function demarrerGiveaways(client,guild){
     const PART=['606605127327154178','203957450691444738','288764833610858509','1243622947500064856','345555736610209794','1316852034984480894','1361440456331759656','705044741846204519','1514539422224482453','570044347727216650','927970580291022849','1182076779754696764'];
     const CIBLE={'606605127327154178':5,'203957450691444738':1}; // Parly +5, Arnaud +1
     let g=db[MSG];
-    if(!g||(!g.fini&&!g.fin)){
+    if(!g||!g.fini){ // à chaque démarrage tant que le tirage n'a pas eu lieu : on réintègre les 12 participants s'il en manque
       g??={prix:'Carte cadeau au choix (PSN, Microsoft Store ou Steam)',seuil:10,delai:7*86400e3,nb:3,lots:['50.-','30.-','10.-'],hote:'135765909527724032',chan:'1576993810754314396',msg:MSG,fini:false,desc:'',image:'',bonus:true,inv:{},participants:[]};
       for(const u of PART)if(!g.participants.includes(u))g.participants.push(u);
-      g.fin=Date.UTC(2026,11,13,18,40); // 13.12.2026 19:40 (heure suisse)
+      if(!g.fin)g.fin=Date.UTC(2026,11,13,18,40); // 13.12.2026 19:40 (heure suisse)
       g.seuil??=10;g.delai??=7*86400e3;g.bonus=true;g.inv??={};
       const manuel=g.bonusManuel??={};
       for(const [u,t] of Object.entries(CIBLE)){const v=Object.values(g.inv).filter(p=>p===u).length;manuel[u]=Math.max(manuel[u]??0,t-v)}
