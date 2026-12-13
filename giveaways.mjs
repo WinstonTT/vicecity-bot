@@ -230,8 +230,8 @@ export async function demarrerGiveaways(client,guild){
     try{
       const c=await guild.channels.fetch(g.chan);const m=await c.messages.fetch(g.msg);
       await m.edit({embeds:[carte(g,true)],components:[rangee(id,true)]});planifierListe(id);
-      g.gagnants_ids.forEach((u,k)=>client.users.send(u,'🎉 Tu as gagné **'+g.prix+(g.lots?.[k]?' ('+g.lots[k]+')':'')+'** au giveaway de **'+guild.name+'** ! Va vite voir <#'+g.chan+'> et contacte le staff via 📩｜contact-staff pour récupérer ton lot.').catch(()=>{}));
-      await c.send({content:g.gagnants_ids.length?'🎊 Félicitations !\n'+g.gagnants_ids.map((u,k)=>ligneGagnant(g,u,k)).join('\n')+'\nContactez le staff via 📩｜contact-staff pour récupérer votre lot (**'+g.prix+'**).':'Le giveaway **'+g.prix+'** est terminé, mais personne n’a participé.',
+      g.gagnants_ids.forEach((u,k)=>client.users.send(u,'🎉 Tu as gagné **'+g.prix+(g.lots?.[k]?' ('+g.lots[k]+')':'')+'** au giveaway de **'+guild.name+'** ! Va vite voir <#'+g.chan+'> !').catch(()=>{}));
+      await c.send({content:g.gagnants_ids.length?'🎊 Félicitations !\n'+g.gagnants_ids.map((u,k)=>ligneGagnant(g,u,k)).join('\n'):'Le giveaway **'+g.prix+'** est terminé, mais personne n’a participé.',
         reply:{messageReference:g.msg,failIfNotExists:false},allowedMentions:{users:g.gagnants_ids}});
       log('Terminé :',g.prix,'→',g.gagnants_ids.length,'gagnant(s)');
     }catch(e){console.error('Fin giveaway :',e.message)}
