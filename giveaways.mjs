@@ -187,6 +187,40 @@ export async function demarrerGiveaways(client,guild){
     for(const [k,g] of Object.entries(b)){const l=db[k];if(!l||(g.maj??0)>(l.maj??0)){db[k]=g;vus.set(k,JSON.stringify({...g,maj:0}));n++;log('Restauré depuis la sauvegarde Discord :',g.prix)}}
     if(n)await ecrire('giveaways.json',db);
   }
+  // ----- Archives : salon visible par le propriétaire uniquement, un message par giveaway terminé (gagnants compris) -----
+  const NOMARCH='archives-giveaways';
+  let salonArch=null,archives=await lire('giveaways-archives.json',{});
+  async function trouverSalonArchives(){
+    if(salonArch)return salonArch;
+    try{
+      const droits=[{id:guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},
+        {id:client.user.id,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]},
+        {id:PROPRIO,type:1,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.ReadMessageHistory]}];
+      let c=guild.channels.cache.find(x=>x.type===ChannelType.GuildText&&norm(x.name).includes(NOMARCH));
+      if(!c){
+        const cat=guild.channels.cache.find(x=>x.type===ChannelType.GuildCategory&&norm(x.name).includes('staff'));
+        c=await guild.channels.create({name:'🗄｜'+NOMARCH,type:ChannelType.GuildText,parent:cat?.id,topic:'Historique des giveaways terminés et de leurs gagnants : visible par le propriétaire uniquement.',permissionOverwrites:droits,reason:'Archives des giveaways'});
+        log('Salon créé :',c.name);
+      }else await c.permissionOverwrites.set(droits,'Accès propriétaire uniquement');
+      return salonArch=c;
+    }catch(e){console.error('Salon archives :',e.message);return null}
+  }
+  async function majArchive(id){
+    const g=db[id];if(!g||!g.fini||!g.msg)return;
+    const c=await trouverSalonArchives();if(!c)return;
+    const w=g.gagnants_ids??[];
+    const e=new EmbedBuilder().setColor(0xf1c40f).setTitle('🏁 '+g.prix)
+      .setDescription(w.length?'🏆 **Gagnant'+(w.length>1?'s':'')+'**\n'+w.map((u,k)=>ligneGagnant(g,u,k)).join('\n'):'😢 Personne n’a participé.')
+      .addFields({name:'📅 Tirage',value:g.fin?'<t:'+ts(g.fin)+':F>':'—',inline:true},{name:'👥 Participants',value:String(g.participants.length),inline:true},{name:'📍 Giveaway',value:'[Voir le message](https://discord.com/channels/'+guild.id+'/'+g.chan+'/'+g.msg+')',inline:true})
+      .setTimestamp(g.fin??Date.now());
+    try{
+      let m=archives[id]?await c.messages.fetch(archives[id]).catch(()=>null):null;
+      if(m)await m.edit({embeds:[e],allowedMentions:{parse:[]}});
+      else{m=await c.send({embeds:[e],allowedMentions:{parse:[]}});archives[id]=m.id;await ecrire('giveaways-archives.json',archives)}
+    }catch(er){console.error('Archives giveaways :',er.message)}
+  }
+  let fileArch=Promise.resolve();
+  const planifierArchive=id=>{fileArch=fileArch.then(()=>majArchive(id)).catch(()=>{})};
   const filesListe={};
   const planifierListe=id=>{filesListe[id]=(filesListe[id]??Promise.resolve()).then(()=>majListe(id)).catch(()=>{})};
 
@@ -229,7 +263,7 @@ export async function demarrerGiveaways(client,guild){
     g.fini=true;g.gagnants_ids=tirerP(g.participants,await bonus(g),g.nb);await sauver();
     try{
       const c=await guild.channels.fetch(g.chan);const m=await c.messages.fetch(g.msg);
-      await m.edit({embeds:[carte(g,true)],components:[rangee(id,true)]});planifierListe(id);
+      await m.edit({embeds:[carte(g,true)],components:[rangee(id,true)]});planifierListe(id);planifierArchive(id);
       g.gagnants_ids.forEach((u,k)=>client.users.send(u,'🎉 Tu as gagné **'+g.prix+(g.lots?.[k]?' ('+g.lots[k]+')':'')+'** au giveaway de **'+guild.name+'** ! Va vite voir <#'+g.chan+'> !').catch(()=>{}));
       await c.send({content:g.gagnants_ids.length?'🎊 Félicitations !\n'+g.gagnants_ids.map((u,k)=>ligneGagnant(g,u,k)).join('\n'):'Le giveaway **'+g.prix+'** est terminé, mais personne n’a participé.',
         reply:{messageReference:g.msg,failIfNotExists:false},allowedMentions:{users:g.gagnants_ids}});
@@ -289,6 +323,7 @@ export async function demarrerGiveaways(client,guild){
   }
   await sauver();
   for(const [id,g] of Object.entries(db))if(!g.fini&&!g.attente&&g.msg)planifierListe(id);
+  for(const [id,g] of Object.entries(db).filter(([,x])=>x.fini&&x.msg).sort((x,y)=>(x[1].fin??0)-(y[1].fin??0)))planifierArchive(id);
   setInterval(()=>{for(const [id,g] of Object.entries(db)){
     if(g.attente){if(Date.now()>=g.debut)publier(g,id).catch(e=>console.error('Publication :',e.message))}
     else if(!g.fini&&g.fin&&Date.now()>=g.fin)terminer(id)}},15000);
@@ -337,7 +372,7 @@ export async function demarrerGiveaways(client,guild){
           if(!estStaff(i.member))return void await i.reply({content:'Réservé au staff.',flags:MessageFlags.Ephemeral});
           const g=db[id];if(!g)return;
           g.gagnants_ids=tirerP(g.participants,await bonus(g),g.nb);await sauver();
-          await i.update({embeds:[carte(g,true)],components:[rangee(id,true)]});
+          await i.update({embeds:[carte(g,true)],components:[rangee(id,true)]});planifierArchive(id);
           await i.channel.send({content:g.gagnants_ids.length?'🔄 Nouveau tirage !\n'+g.gagnants_ids.map((u,k)=>ligneGagnant(g,u,k)).join('\n'):'Aucun participant.',allowedMentions:{users:g.gagnants_ids}});
         }
       }else if(i.isModalSubmit()&&i.customId==='gw:modal'){
