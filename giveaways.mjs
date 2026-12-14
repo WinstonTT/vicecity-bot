@@ -205,19 +205,34 @@ export async function demarrerGiveaways(client,guild){
       return salonArch=c;
     }catch(e){console.error('Salon archives :',e.message);return null}
   }
+  const montantLot=l=>{const m=String(l??'').replace(/[’']/g,'').match(/(\d+(?:[.,]\d+)?)/);return m?parseFloat(m[1].replace(',','.')):0};
+  const montantGw=g=>(g.lots??[]).slice(0,Math.max(g.gagnants_ids?.length??0,0)).reduce((a,l)=>a+montantLot(l),0);
+  const fmt=n=>(Number.isInteger(n)?String(n):n.toFixed(2))+'.-';
+  async function majTotalArchives(c){
+    const fin=Object.values(db).filter(x=>x.fini&&x.msg);
+    const total=fin.reduce((a,x)=>a+montantGw(x),0);
+    const e=new EmbedBuilder().setColor(0x2ecc71).setTitle('💰 Total distribué')
+      .setDescription('**'+fmt(total)+'** sur **'+fin.length+'** giveaway'+(fin.length>1?'s':'')+' terminé'+(fin.length>1?'s':'')+'\n_(somme des lots remportés, mise à jour après chaque giveaway)_')
+      .setTimestamp();
+    try{
+      if(archives._total){const o=await c.messages.fetch(archives._total).catch(()=>null);if(o)await o.delete().catch(()=>{})}
+      const m=await c.send({embeds:[e],allowedMentions:{parse:[]}});archives._total=m.id;await ecrire('giveaways-archives.json',archives);
+    }catch(er){console.error('Total archives :',er.message)}
+  }
   async function majArchive(id){
     const g=db[id];if(!g||!g.fini||!g.msg)return;
     const c=await trouverSalonArchives();if(!c)return;
     const w=g.gagnants_ids??[];
     const e=new EmbedBuilder().setColor(0xf1c40f).setTitle('🏁 '+g.prix)
       .setDescription(w.length?'🏆 **Gagnant'+(w.length>1?'s':'')+'**\n'+w.map((u,k)=>ligneGagnant(g,u,k)).join('\n'):'😢 Personne n’a participé.')
-      .addFields({name:'📅 Tirage',value:g.fin?'<t:'+ts(g.fin)+':F>':'—',inline:true},{name:'👥 Participants',value:String(g.participants.length),inline:true},{name:'📍 Giveaway',value:'[Voir le message](https://discord.com/channels/'+guild.id+'/'+g.chan+'/'+g.msg+')',inline:true})
+      .addFields({name:'📅 Tirage',value:g.fin?'<t:'+ts(g.fin)+':F>':'—',inline:true},{name:'💰 Montant',value:fmt(montantGw(g)),inline:true},{name:'👥 Participants',value:String(g.participants.length),inline:true},{name:'📍 Giveaway',value:'[Voir le message](https://discord.com/channels/'+guild.id+'/'+g.chan+'/'+g.msg+')',inline:true})
       .setTimestamp(g.fin??Date.now());
     try{
       let m=archives[id]?await c.messages.fetch(archives[id]).catch(()=>null):null;
       if(m)await m.edit({embeds:[e],allowedMentions:{parse:[]}});
       else{m=await c.send({embeds:[e],allowedMentions:{parse:[]}});archives[id]=m.id;await ecrire('giveaways-archives.json',archives)}
     }catch(er){console.error('Archives giveaways :',er.message)}
+    await majTotalArchives(c);
   }
   let fileArch=Promise.resolve();
   const planifierArchive=id=>{fileArch=fileArch.then(()=>majArchive(id)).catch(()=>{})};
