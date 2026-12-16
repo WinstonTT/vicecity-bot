@@ -2,8 +2,8 @@ import {ChannelType,EmbedBuilder,Events} from 'discord.js';
 import {readFile,writeFile,rename} from 'node:fs/promises';
 
 // Protection contre les comptes jetables / doubles comptes (limites : Discord ne relie jamais deux comptes entre eux)
-const AGE_MIN_JOURS=30;           // compte plus récent que ça : expulsé à l'arrivée
-const SUSPECT_JOURS=90;           // compte plus récent que ça + avatar par défaut : alerte staff
+const AGE_MIN_JOURS=90;           // compte plus récent que ça : expulsé à l'arrivée
+const SUSPECT_JOURS=180;          // compte plus récent que ça + avatar par défaut : alerte staff
 const MEMOIRE_JOURS=60;           // durée de conservation des départs / bannissements pour repérer les retours
 const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const log=(...a)=>console.log(new Date().toLocaleTimeString('fr-CH'),'[sécurité]',...a);
@@ -25,7 +25,7 @@ export async function demarrerSecurite(client,guild){
       const age=jours(m.user);const nom=m.user.username;
       // 1) compte trop récent : expulsion (sauf autorisation manuelle)
       if(age<AGE_MIN_JOURS&&!e.ok.includes(m.id)){
-        await m.send('👋 Bienvenue ! Pour limiter les faux comptes, **'+guild.name+'** n’accepte que les comptes Discord de plus de **'+AGE_MIN_JOURS+' jours** (le tien en a '+age+'). Tu pourras revenir quand il aura cet âge. À bientôt !').catch(()=>{});
+        await m.send('👋 Bienvenue ! Pour limiter les faux comptes, **'+guild.name+'** n’accepte que les comptes Discord de plus de **'+AGE_MIN_JOURS+' jours** (le tien en a '+age+'). Tu pourras revenir quand il aura cet âge (environ 3 mois). À bientôt !').catch(()=>{});
         await m.kick('Compte de moins de '+AGE_MIN_JOURS+' jours (protection anti-doubles comptes)').then(()=>{
           log('Expulsé (compte trop récent) :',m.user.tag,age+' j');
           journal('🛡️ Compte trop récent expulsé','**'+m.user.tag+'** (`'+m.id+'`)\nÂge du compte : **'+age+' jour'+(age>1?'s':'')+'** (minimum '+AGE_MIN_JOURS+').\nPour l’autoriser malgré tout, ajoute son identifiant dans `ok` du fichier `securite.json`.',0xe74c3c);
