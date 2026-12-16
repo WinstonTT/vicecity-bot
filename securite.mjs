@@ -44,7 +44,8 @@ export async function demarrerSecurite(client,guild){
   });
   client.on(Events.GuildMemberRemove,async m=>{
     if(m.guild.id!==guild.id||m.user?.bot)return;
-    if(!e.d[m.id]||e.d[m.id].type!=='ban')e.d[m.id]={nom:m.user.username,t:Date.now(),type:'depart'};
+    const id=m.user?.id??m.id;if(!id)return;
+    if(!e.d[id]||e.d[id].type!=='ban')e.d[id]={nom:m.user?.username??'?',t:Date.now(),type:'depart'};
     await sauver();
   });
   client.on(Events.GuildBanAdd,async b=>{
