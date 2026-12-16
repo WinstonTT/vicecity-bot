@@ -13,12 +13,13 @@
   "index.mjs": "b7bf835adfc69e4ec78430eab8ce1e5d1b11ca3edddc49b8632f60e3e6ae82ad",
   "logs.mjs": "f93999566bcd8b53b050129871cdca4555a1117aaf43db6867d81874f1cf56a0",
   "niveaux.mjs": "a313c486a0bc627d71ed727b0c5d193bde1b596efcc8946be23d07b47e0b15db",
-  "principal.mjs": "21647ee24ed63cb86e8417c989e202e0721bacc3b1cada93865a723cbedbb0fc",
+  "principal.mjs": "b77a2feafa53608a2201bbe995986a47cee5572b84aad90e71f4216754329414",
   "quiz.mjs": "8f22bdac9fe862ad41c5be3eec31fc89bd23d421ea19ec506bac5c64498c8e9c",
   "recap.mjs": "ae2dbc32e37f02cc9294c322a4fa2e0acd0be28fe5387d8efd2696844642f29c",
   "reglement.mjs": "695f469591b7fc318ef23073e6f78918799b40440e5ea274abafcadd94119e3f",
   "roles.mjs": "98889e414c576b3283000e1d7e1e69af47660e7d3568c0e1537d4b495f3aec44",
   "salons.mjs": "6ae687a6ea50fb07e382aa4edcdfda64659c2b9539f0e93246abf8a4cbe593df",
+  "securite.mjs": "b77d22c0394622cd486a8a4df6f08c72afb137d7d2575ebe898a60ea935b9915",
   "tickets.mjs": "d9db3c85711ed04272b5771d430df01bd8856c6d5973ed485927bfdbb24044ca",
   "updater.mjs": "d0cf4ee117398ab583b8892967b92ecf276fc2ee0c528008146ea70be4bccea0"
  }

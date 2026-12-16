@@ -5,6 +5,7 @@ import {demarrerNiveaux} from './niveaux.mjs';
 import {demarrerTickets} from './tickets.mjs';
 import {demarrerGiveaways} from './giveaways.mjs';
 import {demarrerCompteurs} from './compteurs.mjs';
+import {demarrerSecurite} from './securite.mjs';
 import {demarrerFeeds} from './feeds.mjs';
 import {demarrerReglement} from './reglement.mjs';
 import {demarrerLogs} from './logs.mjs';
@@ -93,6 +94,7 @@ client.once(Events.ClientReady,async c=>{
   try{await demarrerTickets(client,guild)}catch(e){console.error('Tickets :',e.message)}
   try{await demarrerGiveaways(client,guild)}catch(e){console.error('Giveaways :',e.message)}
   try{await demarrerCompteurs(client,guild)}catch(e){console.error('Compteurs :',e.message)}
+  try{await demarrerSecurite(client,guild)}catch(e){console.error('Sécurité :',e.message)}
   try{await demarrerFeeds(client,guild)}catch(e){console.error('Actus :',e.message)}
   try{await demarrerReglement(client,guild)}catch(e){console.error('Règlement :',e.message)}
   try{await demarrerLogs(client,guild)}catch(e){console.error('Logs :',e.message)}
@@ -127,4 +129,4 @@ function lancerCalendrier(){
 lancerCalendrier();
 
 // Redémarrage automatique quand un fichier du bot est mis à jour (Demarrer.cmd relance le bot)
-for(const f of ['principal.mjs','niveaux.mjs','tickets.mjs','giveaways.mjs','compteurs.mjs','feeds.mjs','reglement.mjs','logs.mjs','salons.mjs','recap.mjs','accueil.mjs','quiz.mjs','bump.mjs','updater.mjs','roles.mjs','emojis.mjs','emojis-maj.mjs','config.json'])watchFile(f,{interval:5000},(cur,prev)=>{if(cur.mtimeMs&&cur.mtimeMs!==prev.mtimeMs){log('Mise à jour détectée, redémarrage…');process.exit(0)}});
+for(const f of ['principal.mjs','niveaux.mjs','tickets.mjs','giveaways.mjs','compteurs.mjs','securite.mjs','feeds.mjs','reglement.mjs','logs.mjs','salons.mjs','recap.mjs','accueil.mjs','quiz.mjs','bump.mjs','updater.mjs','roles.mjs','emojis.mjs','emojis-maj.mjs','config.json'])watchFile(f,{interval:5000},(cur,prev)=>{if(cur.mtimeMs&&cur.mtimeMs!==prev.mtimeMs){log('Mise à jour détectée, redémarrage…');process.exit(0)}});
