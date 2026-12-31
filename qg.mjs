@@ -46,7 +46,24 @@ export async function demarrerQG(client){
       if(!salon||m.channelId===salon.id)return;
       const qui=meta?.user||old?.user;
       const cmd=old?.commandName||meta?.name||'commande';
-      await salon.send({content:'🧾 <@'+qui?.id+'> ('+(qui?.tag||qui?.username||'?')+') a utilisé **/'+cmd+'** ('+m.author.username+') dans <#'+m.channelId+'> · '+m.url,allowedMentions:{parse:[]}});
+      const bot=m.member?.displayName||m.author.displayName||m.author.username;
+      const membre=qui?(m.guild.members.cache.get(qui.id)?.displayName||qui.globalName||qui.username):'?';
+      // Une couleur stable par bot, pour repérer d'un coup d'œil qui a répondu
+      const couleurs=[0x5865F2,0x57F287,0xFEE75C,0xEB459E,0xED4245,0x3BA55C,0xF47B67,0x9B59B6,0x1ABC9C,0xE67E22];
+      let h=0;for(const ch of m.author.id)h=(h*31+ch.charCodeAt(0))>>>0;
+      await salon.send({allowedMentions:{parse:[]},embeds:[{
+        color:couleurs[h%couleurs.length],
+        author:{name:membre+(qui?.username?' (@'+qui.username+')':''),icon_url:qui?.displayAvatarURL?.({size:64})},
+        title:'⌨️ /'+cmd,
+        url:m.url,
+        fields:[
+          {name:'👤 Membre',value:qui?'<@'+qui.id+'>':'?',inline:true},
+          {name:'🤖 Bot',value:bot,inline:true},
+          {name:'📍 Salon',value:'<#'+m.channelId+'>',inline:true}
+        ],
+        footer:{text:'ID membre : '+(qui?.id||'?'),icon_url:m.author.displayAvatarURL?.({size:64})},
+        timestamp:new Date(m.createdTimestamp).toISOString()
+      }]});
     }catch(e){log('Log commande impossible :',e.message)}
   });
   log('Journal des commandes actif (#logs-commandes).');
