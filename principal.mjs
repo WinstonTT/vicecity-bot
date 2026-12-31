@@ -18,6 +18,7 @@ import {demarrerUpdater} from './updater.mjs';
 import {demarrerRoles} from './roles.mjs';
 import {demarrerEmojis} from './emojis.mjs';
 import {demarrerEmojisMaj} from './emojis-maj.mjs';
+import {demarrerQG} from './qg.mjs';
 import {readFile,writeFile,rename} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
@@ -106,6 +107,7 @@ client.once(Events.ClientReady,async c=>{
   try{await demarrerEmojis(client,guild)}catch(e){console.error('Emojis :',e.message)}
   try{await demarrerEmojisMaj(client,guild)}catch(e){console.error('Emojis (messages) :',e.message)}
   try{await demarrerRoles(client,guild)}catch(e){console.error('Rôles :',e.message)}
+  try{await demarrerQG(client)}catch(e){console.error('QG :',e.message)}
   try{await demarrerUpdater()}catch(e){console.error('MAJ :',e.message)}
 });
 client.on(Events.InteractionCreate,async i=>{
@@ -129,4 +131,4 @@ function lancerCalendrier(){
 lancerCalendrier();
 
 // Redémarrage automatique quand un fichier du bot est mis à jour (Demarrer.cmd relance le bot)
-for(const f of ['principal.mjs','niveaux.mjs','tickets.mjs','giveaways.mjs','compteurs.mjs','securite.mjs','feeds.mjs','reglement.mjs','logs.mjs','salons.mjs','recap.mjs','accueil.mjs','quiz.mjs','bump.mjs','updater.mjs','roles.mjs','emojis.mjs','emojis-maj.mjs','config.json'])watchFile(f,{interval:5000},(cur,prev)=>{if(cur.mtimeMs&&cur.mtimeMs!==prev.mtimeMs){log('Mise à jour détectée, redémarrage…');process.exit(0)}});
+for(const f of ['principal.mjs','niveaux.mjs','tickets.mjs','giveaways.mjs','compteurs.mjs','securite.mjs','feeds.mjs','reglement.mjs','logs.mjs','salons.mjs','recap.mjs','accueil.mjs','quiz.mjs','bump.mjs','updater.mjs','roles.mjs','emojis.mjs','emojis-maj.mjs','qg.mjs','config.json'])watchFile(f,{interval:5000},(cur,prev)=>{if(cur.mtimeMs&&cur.mtimeMs!==prev.mtimeMs){log('Mise à jour détectée, redémarrage…');process.exit(0)}});
