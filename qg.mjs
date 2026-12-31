@@ -31,4 +31,23 @@ export async function demarrerQG(client){
     }catch(e){log('MP impossible pour',apres.user?.tag,':',e.message)}
   });
   log('Invitation GTA 6 en MP active (rôle GTA & RP du QG).');
+
+  // Journal des commandes : chaque commande slash utilisée sur le QG (tous bots confondus)
+  // est notée dans le salon staff « logs-commandes », à part des autres logs.
+  const vues=new Set();
+  client.on(Events.MessageCreate,async m=>{
+    try{
+      if(m.guildId!==QG)return;
+      const meta=m.interactionMetadata,old=m.interaction;
+      if(!meta&&!old)return;
+      const id=meta?.id||old?.id;if(!id||vues.has(id))return;
+      vues.add(id);if(vues.size>500)vues.delete(vues.values().next().value);
+      const salon=m.guild.channels.cache.find(c=>c.isTextBased()&&norm(c.name).includes('logs-commandes'));
+      if(!salon||m.channelId===salon.id)return;
+      const qui=meta?.user||old?.user;
+      const cmd=old?.commandName||meta?.name||'commande';
+      await salon.send({content:'🧾 <@'+qui?.id+'> ('+(qui?.tag||qui?.username||'?')+') a utilisé **/'+cmd+'** ('+m.author.username+') dans <#'+m.channelId+'> · '+m.url,allowedMentions:{parse:[]}});
+    }catch(e){log('Log commande impossible :',e.message)}
+  });
+  log('Journal des commandes actif (#logs-commandes).');
 }
